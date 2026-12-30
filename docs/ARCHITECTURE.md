@@ -9,6 +9,7 @@
 | `safety` | défauts, coupure, watchdog de boucle | fait |
 | `motor_ctrl` | machine d'état, validation des consignes | fait (sans génération d'angle) |
 | `cli` | console série | fait |
+| `web` | point d'accès Wi-Fi, page et WebSocket | fait |
 | `hal_pwm`, `hal_adc`, `hal_gpio` | matériel | bouchons |
 | `sensor_pos` | capteur de position | interface, aucun capteur |
 | `openloop`, `modulation`, `profile`, `pid` | commande | interfaces seules |
@@ -17,6 +18,7 @@
 
 ```
 série ─> cli ─> motor_ctrl (validation) ─> motor_sm ─> hal_pwm
+navigateur ─> web ─┘ (mêmes lignes de console)
 hal_adc ─> safety_check ─┐
 hal_gpio (ISR) ──────────┼─> safety_trip ─> hal_pwm_emergency_off
 timer watchdog ──────────┘        └─> motor_ctrl_tick ─> motor_sm (FAULT)
@@ -30,6 +32,8 @@ timer watchdog ──────────┘        └─> motor_ctrl_tick 
 | timer `loop_wdt` | tâche esp_timer | 10 ms | coupe si `control` se tait plus de 50 ms |
 | watchdog de tâches ESP-IDF | | 2 s | reset si `control` reste bloquée |
 | `cli` | 0, 5 | scrutation 20 ms | console, annonce des changements d'état |
+| `httpd` | 0 | à la demande | page et messages de l'interface web |
+| `web_dm` | 0, 6 | 100 ms | arrêt si la page qui pilote se tait |
 
 ## Machine d'état
 

@@ -34,6 +34,13 @@ ctest --test-dir build_test --output-on-failure
 
 Console sur UART0 à 115200 bauds. Pour l'USB natif, activer `CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG` (`idf.py menuconfig`).
 
+## Interface web
+
+1. Flasher, puis lire sur la console série la ligne `Wi-Fi "uMAS", mot de passe "..."`.
+2. Se connecter à ce réseau (un seul appareil à la fois) et ouvrir http://192.168.4.1.
+
+La page permet d'armer, de donner une vitesse ou un alignement, de suivre courants, tension et fréquence sur 30 s, de régler les paramètres et de taper des commandes de console. `ARRÊT` (ou Échap) coupe les sorties. La page qui a lancé un mouvement doit rester affichée : masquée, fermée ou muette 1,5 s, le moteur s'arrête. Ce bouton ne remplace pas un arrêt d'urgence matériel.
+
 ## Commandes
 
 | Commande | Effet |

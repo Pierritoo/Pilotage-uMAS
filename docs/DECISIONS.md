@@ -34,3 +34,8 @@
 **Contexte.** La table évoluera d'une version à l'autre.
 **Décision.** Une image NVS unique, chaque valeur repérée par l'empreinte de son nom, revalidée au chargement. Chargée au démarrage.
 **Conséquences.** Les réglages survivent à l'ajout de paramètres ; un paramètre renommé reprend son défaut. `save` n'est permis que désarmé, car l'écriture flash suspend l'exécution.
+
+## ADR-8 : interface web par-dessus la console
+**Contexte.** Pierre demande une plateforme hébergée sur l'ESP32 pour piloter en temps réel, donner des consignes et déboguer.
+**Décision.** L'ESP32 crée son propre point d'accès (un seul appareil, mot de passe tiré au premier démarrage et affiché sur la série). La page envoie des lignes de console : aucune seconde logique de commande. La télémétrie est interrogée à 10 Hz, et cette interrogation sert de signe de vie. La page qui a lancé un mouvement doit parler toutes les 1,5 s, sinon arrêt ; masquer ou fermer la page arrête aussi.
+**Conséquences.** Une page ouverte qui ne pilote pas ne relance aucun watchdog. Verrouiller le téléphone arrête le moteur. Le bouton ARRÊT est logiciel : il ne remplace pas un arrêt d'urgence matériel. Pas de HTTPS : la protection est celle du WPA2.
