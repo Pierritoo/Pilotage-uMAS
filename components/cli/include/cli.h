@@ -1,7 +1,7 @@
 /*
  * Rôle : console série. cli_line assemble les octets, cli_execute interprète une ligne.
  *        Les deux sont sans dépendance ESP-IDF ; cli_task_esp.c fait le lien avec la série.
- * Contexte : tâche CLI uniquement.
+ * Contexte : tâches CLI et HTTP ; cli_port_lock() sérialise les commandes (sauf `stop`).
  * Invariant : la CLI n'agit sur le moteur que par l'API de motor_ctrl.
  */
 #pragma once
@@ -30,3 +30,7 @@ cli_feed_t cli_line_feed(cli_line_t *line, char c);
 
 /* Exécute une ligne (modifiée sur place) et écrit la réponse. */
 void cli_execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx);
+
+/* Fournis par cli_task_esp.c sur cible, par les tests sur PC. */
+void cli_port_lock(void);
+void cli_port_unlock(void);

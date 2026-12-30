@@ -5,6 +5,7 @@
 
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/semphr.h"
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
@@ -24,6 +25,25 @@
 #define CLI_TASK_CORE 0
 #define CLI_RX_BUFFER_BYTES 256
 #define CLI_POLL_MS 20
+
+static StaticSemaphore_t s_lock_storage;
+static SemaphoreHandle_t s_lock;
+
+/* Créé avant app_main, donc avant toute concurrence. */
+__attribute__((constructor)) static void cli_port_create(void)
+{
+    s_lock = xSemaphoreCreateMutexStatic(&s_lock_storage);
+}
+
+void cli_port_lock(void)
+{
+    xSemaphoreTake(s_lock, portMAX_DELAY);
+}
+
+void cli_port_unlock(void)
+{
+    xSemaphoreGive(s_lock);
+}
 
 static void serial_init(void)
 {
