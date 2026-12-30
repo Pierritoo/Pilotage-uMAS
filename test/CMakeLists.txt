@@ -22,15 +22,16 @@ add_library(app STATIC
     ${C}/motor_ctrl/motor_ctrl.c
     ${C}/cli/cli_line.c
     ${C}/cli/cli_cmd.c
+    ${C}/web/web.c
     fakes.c)
-foreach(name params safety hal_pwm hal_adc hal_gpio sensor_pos motor_ctrl cli)
+foreach(name params safety hal_pwm hal_adc hal_gpio sensor_pos motor_ctrl cli web)
     target_include_directories(app PUBLIC ${C}/${name}/include)
 endforeach()
 target_compile_features(app PUBLIC c_std_11)
 target_compile_options(app PUBLIC -Wall -Wextra -Werror -Wno-unused-parameter)
 target_link_libraries(app PUBLIC m)
 
-foreach(t params safety motor cli)
+foreach(t params safety motor cli web)
     add_executable(test_${t} test_${t}.c)
     target_link_libraries(test_${t} app unity)
     add_test(NAME ${t} COMMAND test_${t})

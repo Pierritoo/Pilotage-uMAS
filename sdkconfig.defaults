@@ -7,3 +7,6 @@ CONFIG_ESP_TASK_WDT_PANIC=y
 # Console série : UART0 par défaut. Pour l'USB natif de l'ESP32-S3, remplacer par
 # CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
 CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+# Interface web : WebSocket, et une partition assez grande pour la pile Wi-Fi.
+CONFIG_HTTPD_WS_SUPPORT=y
+CONFIG_PARTITION_TABLE_SINGLE_APP_LARGE=y

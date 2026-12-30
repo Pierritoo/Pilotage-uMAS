@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>μMAS · pilotage</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#020617;--card:#0e1223;--muted:#1a1e2f;--fg:#f8fafc;--dim:#94a3b8;--line:#334155;
+  --ok:#22c55e;--bad:#ef4444;--warn:#f59e0b;--blue:#38bdf8;
+  --mono:ui-monospace,"Fira Code",SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+header{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;
+  padding:8px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+h1{font-size:18px;margin:0}
+h2{font-size:14px;margin:0 0 8px;color:var(--dim);text-transform:uppercase;letter-spacing:.06em}
+main{display:grid;gap:12px;padding:12px;grid-template-columns:minmax(0,1fr);max-width:1440px;margin:auto}
+@media(min-width:900px){main{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}.wide{grid-column:1/-1}}
+section{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px}
+button,input{font:inherit;color:var(--fg);background:var(--muted);border:1px solid var(--line);
+  border-radius:6px;min-height:44px;padding:0 14px}
+button{cursor:pointer;transition:border-color .15s,filter .15s}
+button:hover{border-color:var(--dim);filter:brightness(1.15)}
+button:disabled,input:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.primary{background:var(--ok);border-color:var(--ok);color:#0f172a;font-weight:600}
+#stop{margin-left:auto;min-height:52px;min-width:140px;background:var(--bad);border-color:var(--bad);
+  color:#000;font-weight:800;font-size:18px}
+.badge{font:600 14px var(--mono);padding:2px 10px;border:1px solid var(--line);border-radius:99px}
+.ok{color:var(--ok);border-color:var(--ok)}.bad{color:var(--bad);border-color:var(--bad)}
+.warn{color:var(--warn);border-color:var(--warn)}
+.banner{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+  border:1px solid;border-radius:8px;padding:8px 12px}
+[hidden]{display:none!important}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-bottom:12px}
+label{display:block;font-size:14px;color:var(--dim)}
+input[type=number]{width:8.5em;font-family:var(--mono)}
+input[type=range]{width:100%;padding:0;accent-color:var(--ok);background:none;border:0}
+.hint{font-size:14px;color:var(--dim);margin:0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:8px}
+.kpi{background:var(--muted);border-radius:6px;padding:6px 8px}
+.kpi span{display:block;font-size:13px;color:var(--dim)}
+.kpi b{font:600 20px var(--mono);font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;height:120px;background:var(--bg);border-radius:6px}
+figure{margin:0 0 8px}
+figcaption{font:13px var(--mono);color:var(--dim)}
+.scroll{overflow:auto;max-height:420px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:4px;border-top:1px solid var(--line);vertical-align:middle}
+td:first-child{font-family:var(--mono);overflow-wrap:anywhere}
+td input{width:7em}
+pre{height:260px;overflow:auto;background:var(--bg);border-radius:6px;padding:8px;margin:0 0 8px;
+  font:13px/1.4 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+#cmd{flex:1;min-width:0;font-family:var(--mono)}
+@media(max-width:600px){
+  tr{display:flex;flex-wrap:wrap;gap:4px;align-items:center;border-top:1px solid var(--line);padding:4px 0}
+  td{border:0}td:first-child{flex-basis:100%}td:nth-child(3){flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>μMAS</h1>
+  <span id="link" class="badge bad" role="status">Déconnecté</span>
+  <span id="state" class="badge">—</span>
+  <span id="armed" class="badge">—</span>
+  <button id="stop" title="Raccourci : Échap">■ ARRÊT</button>
+</header>
+<main>
+  <div id="lost" class="banner bad" role="alert">Pas de liaison avec la carte. Si cette page pilotait le moteur, la carte l'arrête après 1,5 s. En cas de doute, couper l'alimentation.</div>
+  <div id="simbar" class="banner warn" hidden>Mesures SIMULÉES : aucune puissance n'est pilotée.</div>
+  <div id="faultbar" class="banner bad" role="alert" hidden><span id="faults"></span><button data-cmd="fault clear">Acquitter le défaut</button></div>
+
+  <section aria-labelledby="h-cmd">
+    <h2 id="h-cmd">Consignes</h2>
+    <div class="row">
+      <button id="enable" data-cmd="enable">Armer</button>
+      <button id="disable" data-cmd="disable">Désarmer</button>
+      <span class="hint">Armer avant toute consigne.</span>
+    </div>
+    <form id="fspeed">
+      <label for="speed">Fréquence électrique (Hz) · signe = sens</label>
+      <input id="srange" type="range" min="-20" max="20" step="0.1" value="0" aria-label="Fréquence électrique, curseur">
+      <div class="row">
+        <input id="speed" type="number" min="-20" max="20" step="0.1" value="0" required>
+        <button class="primary motion">Appliquer la vitesse</button>
+      </div>
+    </form>
+    <form id="falign">
+      <label for="align">Courant d'alignement (A)</label>
+      <div class="row">
+        <input id="align" type="number" min="0.05" step="0.05" value="0.5" required>
+        <button class="motion">Aligner</button>
+      </div>
+    </form>
+    <div class="row">
+      <button data-cmd="zero">Remettre l'origine à zéro</button>
+    </div>
+    <p class="hint">La consigne de position arrivera avec le profil de position (étape 4).</p>
+  </section>
+
+  <section aria-labelledby="h-meas">
+    <h2 id="h-meas">Temps réel</h2>
+    <div class="kpis">
+      <div class="kpi"><span>f commandée (Hz)</span><b id="k-f">—</b></div>
+      <div class="kpi"><span>Bus (V)</span><b id="k-vbus">—</b></div>
+      <div class="kpi"><span>ia (A)</span><b id="k-ia">—</b></div>
+      <div class="kpi"><span>ib (A)</span><b id="k-ib">—</b></div>
+      <div class="kpi"><span>ic (A)</span><b id="k-ic">—</b></div>
+      <div class="kpi"><span>Position estimée (°)</span><b id="k-pe">—</b></div>
+      <div class="kpi"><span>Sorties</span><b id="k-out">—</b></div>
+    </div>
+    <figure><figcaption>Courants (A) : ia plein, ib tirets, ic points</figcaption><canvas id="c-i" role="img" aria-label="Courbe des courants de phase sur 30 secondes"></canvas></figure>
+    <figure><figcaption>Fréquence commandée (Hz)</figcaption><canvas id="c-f" role="img" aria-label="Courbe de la fréquence commandée sur 30 secondes"></canvas></figure>
+    <figure><figcaption>Tension bus (V)</figcaption><canvas id="c-v" role="img" aria-label="Courbe de la tension bus sur 30 secondes"></canvas></figure>
+    <button id="pause" aria-pressed="false">Figer les courbes</button>
+  </section>
+
+  <section aria-labelledby="h-par">
+    <h2 id="h-par">Réglages</h2>
+    <div class="row">
+      <button data-cmd="save">Sauvegarder</button>
+      <button data-cmd="load">Recharger</button>
+      <button id="defaults">Valeurs par défaut</button>
+    </div>
+    <p class="hint">Les réglages marqués « à l'arrêt » demandent un moteur désarmé.</p>
+    <div class="scroll"><table><tbody id="params"></tbody></table></div>
+  </section>
+
+  <section aria-labelledby="h-dbg">
+    <h2 id="h-dbg">Débogage</h2>
+    <pre id="log" role="log" aria-label="Journal" tabindex="0"></pre>
+    <form id="fcmd" class="row">
+      <input id="cmd" aria-label="Commande console" placeholder="help" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="90">
+      <button>Envoyer</button>
+      <button type="button" id="clear">Effacer</button>
+    </form>
+    <div class="row" id="sim" hidden>
+      <span class="hint">Simuler :</span>
+      <button data-cmd="sim ia 5">Surintensité</button>
+      <button data-cmd="sim ia 0">ia = 0</button>
+      <button data-cmd="sim estop 1">Arrêt d'urgence</button>
+      <button data-cmd="sim estop 0">Relâcher l'arrêt</button>
+    </div>
+  </section>
+</main>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const FAULTS = ["surintensité","tension bus basse","tension bus haute","défaut driver","arrêt d'urgence","boucle de contrôle muette","mesure invalide","sorties verrouillées"];
+const POINTS = 300; /* 30 s à 10 Hz */
+const hist = [];
+let ws, waiting = false, lastRx = 0, paused = false, last = null;
+
+function log(text) {
+  const el = $("log"), stick = el.scrollHeight - el.scrollTop - el.clientHeight < 30;
+  el.textContent = (el.textContent + new Date().toLocaleTimeString("fr") + "  " + text + "\n").slice(-20000);
+  if (stick) el.scrollTop = el.scrollHeight;
+}
+function send(msg) {
+  if (ws && ws.readyState === 1) { ws.send(msg); return true; }
+  log("non envoyé (déconnecté) : " + msg);
+  return false;
+}
+function badge(id, text, cls) { $(id).textContent = text; $(id).className = "badge " + (cls || ""); }
+
+function online(on) {
+  badge("link", on ? "Connecté" : "Déconnecté", on ? "ok" : "bad");
+  $("lost").hidden = on;
+  document.querySelectorAll("main button:not(#pause,#clear), main input").forEach(e => e.disabled = !on);
+}
+
+function connect() {
+  ws = new WebSocket("ws://" + location.host + "/ws");
+  ws.onopen = () => { waiting = false; lastRx = Date.now(); online(true); log("connecté"); send("?p"); };
+  ws.onclose = () => { online(false); setTimeout(connect, 1000); };
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    lastRx = Date.now();
+    if (m.t === "s") { waiting = false; status(m); }
+    else if (m.t === "p") params(m.p);
+    else if (m.t === "log") {
+      log("> " + m.cmd + "\n" + m.out.trimEnd());
+      if (/^\s*(set|load|defaults)\b/.test(m.cmd)) send("?p");
+    }
+  };
+}
+
+/* Interrogation à 10 Hz : télémétrie et signe de vie. Une seule demande en vol. */
+setInterval(() => {
+  if (!ws || ws.readyState !== 1 || document.hidden) return;
+  if (Date.now() - lastRx > 1000) { online(false); ws.close(); return; }
+  if (!waiting) { waiting = true; ws.send("?"); }
+}, 100);
+
+function status(s) {
+  if (last && last.state !== s.state) log("état " + last.state + " → " + s.state);
+  if (last && s.faults && last.faults !== s.faults) log("défaut : " + faultText(s.faults));
+  last = s;
+  badge("state", s.state, s.state === "FAULT" ? "bad" : s.out ? "warn" : "");
+  badge("armed", s.armed ? "Armé" : "Désarmé", s.armed ? "warn" : "ok");
+  $("simbar").hidden = $("sim").hidden = !s.sim;
+  $("faultbar").hidden = s.state !== "FAULT";
+  $("faults").textContent = "Défaut : " + faultText(s.faults);
+  $("enable").disabled = s.armed || s.state === "FAULT";
+  document.querySelectorAll(".motion").forEach(b => b.disabled = !s.armed);
+  for (const k of ["f", "vbus", "ia", "ib", "ic", "pe"]) $("k-" + k).textContent = s[k].toFixed(k[0] === "i" ? 2 : 1);
+  $("k-out").textContent = s.out ? "actives" : "coupées";
+  if (!paused) {
+    hist.push(s);
+    if (hist.length > POINTS) hist.shift();
+    draw();
+  }
+}
+const faultText = mask => FAULTS.filter((_, i) => mask & (1 << i)).join(", ") || "inconnu";
+
+function plot(id, keys) {
+  const c = $(id), w = c.clientWidth, h = c.clientHeight, r = devicePixelRatio || 1;
+  c.width = w * r; c.height = h * r;
+  const g = c.getContext("2d");
+  g.scale(r, r);
+  let lo = 0, hi = 0;
+  for (const s of hist) for (const k of keys) { lo = Math.min(lo, s[k]); hi = Math.max(hi, s[k]); }
+  const pad = (hi - lo) * 0.1 || 1;
+  if (lo < 0) lo -= pad;
+  hi += pad;
+  const y = v => h - (v - lo) / (hi - lo) * h;
+  g.strokeStyle = "#334155"; g.beginPath(); g.moveTo(0, y(0)); g.lineTo(w, y(0)); g.stroke();
+  g.fillStyle = "#94a3b8"; g.font = "12px monospace";
+  g.fillText(hi.toFixed(1), 4, 12); g.fillText(lo.toFixed(1), 4, h - 4);
+  keys.forEach((k, n) => {
+    g.strokeStyle = ["#22c55e", "#38bdf8", "#f59e0b"][n];
+    g.lineWidth = 1.5;
+    g.setLineDash([[], [6, 4], [2, 3]][n]);
+    g.beginPath();
+    hist.forEach((s, i) => g.lineTo((i + POINTS - hist.length) / (POINTS - 1) * w, y(s[k])));
+    g.stroke();
+  });
+}
+function draw() { plot("c-i", ["ia", "ib", "ic"]); plot("c-f", ["f"]); plot("c-v", ["vbus"]); }
+
+function params(list) {
+  const body = $("params");
+  for (const [name, value, unit, min, max, idle] of list) {
+    let input = document.getElementById("p-" + name);
+    if (!input) {
+      const tr = body.insertRow();
+      tr.insertCell().textContent = name;
+      input = document.createElement("input");
+      Object.assign(input, {id: "p-" + name, type: "number", step: "any", min, max});
+      input.setAttribute("aria-label", name);
+      tr.insertCell().append(input);
+      tr.insertCell().textContent = (unit === "-" ? "" : unit) + (idle ? " · à l'arrêt" : "");
+      const b = document.createElement("button");
+      b.textContent = "Appliquer";
+      b.onclick = () => { if (input.value !== "") { delete input.dataset.edited; send("set " + name + " " + input.value); } };
+      input.onkeydown = e => { if (e.key === "Enter") b.click(); };
+      input.oninput = () => input.dataset.edited = 1;
+      tr.insertCell().append(b);
+    }
+    /* Ne pas écraser une saisie en cours. */
+    if (!input.dataset.edited) input.value = +value.toPrecision(6);
+    if (name === "openloop.f_max_hz") for (const id of ["speed", "srange"]) { $(id).min = -value; $(id).max = value; }
+    if (name === "align.i_max_a") $("align").max = value;
+  }
+}
+
+const stop = () => send("stop");
+$("stop").onclick = stop;
+addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); stop(); } });
+/* Page masquée ou fermée : la carte arrête le moteur si c'est elle qui le pilotait. */
+const bye = () => { if (ws && ws.readyState === 1) ws.send("?bye"); };
+document.addEventListener("visibilitychange", () => { if (document.hidden) bye(); else { waiting = false; lastRx = Date.now(); } });
+addEventListener("pagehide", bye);
+
+document.querySelectorAll("[data-cmd]").forEach(b => b.onclick = () => send(b.dataset.cmd));
+$("defaults").onclick = () => { if (confirm("Remplacer tous les réglages par les valeurs par défaut ?")) send("defaults"); };
+$("srange").oninput = e => $("speed").value = e.target.value;
+$("speed").oninput = e => $("srange").value = e.target.value;
+$("fspeed").onsubmit = e => { e.preventDefault(); send("speed " + $("speed").value); };
+$("falign").onsubmit = e => { e.preventDefault(); send("align " + $("align").value); };
+$("fcmd").onsubmit = e => { e.preventDefault(); const v = $("cmd").value.trim(); if (v && send(v)) $("cmd").value = ""; };
+$("clear").onclick = () => $("log").textContent = "";
+$("pause").onclick = e => { paused = !paused; e.target.setAttribute("aria-pressed", paused); e.target.textContent = paused ? "Reprendre les courbes" : "Figer les courbes"; };
+
+online(false);
+connect();
+</script>
+</body>
+</html>
