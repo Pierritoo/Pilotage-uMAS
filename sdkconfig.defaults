@@ -1,0 +1,9 @@
+CONFIG_IDF_TARGET="esp32s3"
+# Boucle de contrôle à 1 kHz.
+CONFIG_FREERTOS_HZ=1000
+# Une tâche bloquée provoque un reset : les sorties sont coupées au redémarrage.
+CONFIG_ESP_TASK_WDT_TIMEOUT_S=2
+CONFIG_ESP_TASK_WDT_PANIC=y
+# Console série : UART0 par défaut. Pour l'USB natif de l'ESP32-S3, remplacer par
+# CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
