@@ -8,6 +8,7 @@
 #include "motor_ctrl.h"
 #include "params.h"
 #include "safety.h"
+#include "web_server.h"
 
 #include "esp_log.h"
 #include "esp_task_wdt.h"
@@ -75,5 +76,6 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_timer_start_periodic(timer, LOOP_WATCHDOG_PERIOD_US));
 
     ESP_LOGW(TAG, "etape 1 : aucune puissance, mesures SIMULEES. `help` pour les commandes.");
+    web_server_start();
     cli_task_start();
 }

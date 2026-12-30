@@ -202,7 +202,7 @@ static int split(char *line, char **argv)
     return argc;
 }
 
-void cli_execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx)
+static void execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx)
 {
     const cli_io_t io = {.write = write, .ctx = ctx, .now_ms = now_ms};
     char *argv[CLI_MAX_ARGS];
@@ -217,12 +217,6 @@ void cli_execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx)
     }
     const char *cmd = argv[0];
     float value;
-
-    /* `stop` accepte n'importe quelle suite : on ne refuse jamais un arrêt. */
-    if (strcmp(cmd, "stop") == 0) {
-        report(&io, motor_ctrl_stop());
-        return;
-    }
 
     if (argc == 1 && strcmp(cmd, "help") == 0) {
         cmd_help(&io);
@@ -296,4 +290,19 @@ void cli_execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx)
     }
     /* Seule une commande reconnue vaut signe de vie. */
     motor_ctrl_keepalive(now_ms);
+}
+
+void cli_execute(char *line, uint32_t now_ms, cli_write_fn write, void *ctx)
+{
+    /* Un arrêt n'attend jamais la fin d'une autre commande. */
+    const char *first = line + strspn(line, " \t");
+    if (strncmp(first, "stop", 4) == 0 &&
+        (first[4] == '\0' || first[4] == ' ' || first[4] == '\t')) {
+        const cli_io_t io = {.write = write, .ctx = ctx, .now_ms = now_ms};
+        report(&io, motor_ctrl_stop());
+        return;
+    }
+    cli_port_lock();
+    execute(line, now_ms, write, ctx);
+    cli_port_unlock();
 }
